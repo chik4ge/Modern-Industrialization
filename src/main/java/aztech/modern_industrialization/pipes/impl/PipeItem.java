@@ -130,20 +130,28 @@ public class PipeItem extends Item {
         if (be instanceof PipeBlockEntity pipeBe) {
             if (pipeBe.canAddPipe(type)) {
                 if (!world.isClientSide()) {
-                    pipeBe.addPipe(type, defaultData.clone());
+                    if (!pipeBe.addPipe(type, defaultData.clone())) {
+                        return false;
+                    }
                 }
                 return true;
             }
         }
         // Otherwise we try replacing the target block.
         if (canPlace(context, pos)) {
+            BlockState previousState = world.getBlockState(pos);
             boolean waterLog = context.getLevel().getFluidState(pos).getType() == Fluids.WATER;
 
             // neighbor update is handled later
-            world.setBlock(pos, MIPipes.BLOCK_PIPE.defaultBlockState().setValue(PipeBlock.WATERLOGGED, waterLog), 3);
+            if (!world.setBlock(pos, MIPipes.BLOCK_PIPE.defaultBlockState().setValue(PipeBlock.WATERLOGGED, waterLog), 3)) {
+                return false;
+            }
             if (!world.isClientSide()) {
                 PipeBlockEntity pipeBe = (PipeBlockEntity) world.getBlockEntity(pos);
-                pipeBe.addPipe(type, defaultData.clone());
+                if (!pipeBe.addPipe(type, defaultData.clone())) {
+                    world.setBlock(pos, previousState, 3);
+                    return false;
+                }
             }
             return true;
         }

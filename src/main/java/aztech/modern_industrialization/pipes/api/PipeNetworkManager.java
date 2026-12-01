@@ -100,6 +100,20 @@ public class PipeNetworkManager {
         return networkByBlock.containsKey(pos);
     }
 
+    /**
+     * Reattach a pipe whose block entity no longer contains a node, while its
+     * network still has an unloaded entry at this position. Never overwrite a
+     * loaded node: it may represent another block entity that is still in use.
+     */
+    public boolean attachOrphanedNode(PipeNetworkNode node, BlockPos pos) {
+        PipeNetwork network = networkByBlock.get(pos);
+        if (network == null || network.getNode(pos) != null) {
+            return false;
+        }
+        nodeLoaded(node, pos);
+        return true;
+    }
+
     private void updateTickingChunks(ServerLevel world) {
         var tmp = tickingChunks;
         tickingChunks = lastTickingChunks;

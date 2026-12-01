@@ -25,6 +25,7 @@ package aztech.modern_industrialization.pipes.impl;
 
 import static net.minecraft.core.Direction.NORTH;
 
+import aztech.modern_industrialization.ModernIndustrialization;
 import aztech.modern_industrialization.MIItem;
 import aztech.modern_industrialization.MITags;
 import aztech.modern_industrialization.MIText;
@@ -165,19 +166,30 @@ public class PipeBlockEntity extends FastBlockEntity implements IPipeScreenHandl
      * 
      * @param type The type to add.
      */
-    void addPipe(PipeNetworkType type, PipeNetworkData data) {
+    boolean addPipe(PipeNetworkType type, PipeNetworkData data) {
         if (!canAddPipe(type))
-            return;
+            return false;
 
         PipeNetworkNode node = type.getNodeCtor().get();
         PipeNetworkManager manager = PipeNetworks.get((ServerLevel) level).getManager(type);
-        manager.addNode(node, worldPosition, data);
+        if (manager.hasNode(worldPosition)) {
+            if (!manager.attachOrphanedNode(node, worldPosition)) {
+                ModernIndustrialization.LOGGER.warn("Cannot place pipe {} at {}: a loaded network node already exists",
+                        type.getIdentifier(), worldPosition);
+                return false;
+            }
+            ModernIndustrialization.LOGGER.warn("Reattached orphaned pipe network entry {} at {}",
+                    type.getIdentifier(), worldPosition);
+        } else {
+            manager.addNode(node, worldPosition, data);
+        }
         for (Direction direction : Direction.values()) {
             manager.addLink(worldPosition, direction, false);
         }
         pipes.add(node);
         node.buildInitialConnections(level, worldPosition);
         updateConnections();
+        return true;
     }
 
     /**
