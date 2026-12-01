@@ -25,6 +25,10 @@ repositories {
         url = "https://api.modrinth.com/maven"
         content { includeGroup "maven.modrinth" }
     }
+    maven {
+        url = "https://maven.ladysnake.org/releases"
+        content { includeGroup "io.github.ladysnake" }
+    }
     // for KJS
     maven {
         url "https://www.cursemaven.com"
@@ -146,8 +150,8 @@ repositories {
 
 }
 
-// Recover exact bundled dependencies whose original Maven repositories have
-// disappeared. They come from the official MI 1.8.6 distribution on Modrinth.
+// Recover Magna from the checksum-verified official MI 1.8.6 distribution;
+// Magna's original Maven repository is no longer available.
 configurations { upstreamMi }
 dependencies { upstreamMi("maven.modrinth:modern-industrialization:1.8.6") { transitive = false } }
 def upstreamMiJar = configurations.upstreamMi.singleFile
@@ -158,7 +162,6 @@ if (upstreamSha256 != "a82a4e2bd76f9625cf398e555f4c6b6aea696e7d40d2422ba1a7d3909
 def bundledRepo = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository").asFile
 [
     [artifact: "magna", version: "1.10.1+1.20.1", name: "magna-1.10.1+1.20.1.jar"],
-    [artifact: "PlayerAbilityLib", version: "1.8.0", name: "PlayerAbilityLib-1.8.0.jar"],
 ].each { dep ->
     def dir = new File(bundledRepo, "local/mi/bundled/${dep.artifact}/${dep.version}")
     copy {
@@ -246,7 +249,7 @@ dependencies {
         exclude group: "net.fabricmc", module: "fabric-loader"
     }
 
-    include modImplementation("local.mi.bundled:PlayerAbilityLib:${project.pal_version}") {
+    include modImplementation("io.github.ladysnake:PlayerAbilityLib:${project.pal_version}") {
         exclude(group: "net.fabricmc.fabric-api")
     }
 
