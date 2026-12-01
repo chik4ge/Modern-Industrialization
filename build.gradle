@@ -151,7 +151,7 @@ repositories {
 }
 
 // Recover Magna from the checksum-verified official MI 1.8.6 distribution;
-// Magna's original Maven repository is no longer available.
+// The Draylar Maven repository could not be reached from the build environment.
 configurations { upstreamMi }
 dependencies { upstreamMi("maven.modrinth:modern-industrialization:1.8.6") { transitive = false } }
 def upstreamMiJar = configurations.upstreamMi.singleFile
