@@ -17,6 +17,14 @@ sourceCompatibility = JavaVersion.VERSION_17
 targetCompatibility = JavaVersion.VERSION_17
 
 repositories {
+    maven {
+        url = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository")
+        content { includeGroup "local.mi.bundled" }
+    }
+    maven {
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
     // for KJS
     maven {
         url "https://www.cursemaven.com"
@@ -82,10 +90,6 @@ repositories {
         }
     }
     maven {
-        name = "dblsaiko"
-        url = "https://maven.dblsaiko.net/"
-    }
-    maven {
         name = "Technici4n"
         url = "https://raw.githubusercontent.com/Technici4n/Technici4n-maven/master/"
         content {
@@ -95,7 +99,7 @@ repositories {
         }
     }
     maven {
-        url "https://maven.saps.dev/minecraft"
+        url "https://maven.ftb.dev/releases"
         content {
             includeGroup "dev.latvian.mods"
             includeGroup "dev.ftb.mods"
@@ -108,17 +112,8 @@ repositories {
             includeGroup "com.jamieswhiteshirt"
         }
     }
-    // for PlayerAbilityLib
     maven {
-        name = 'Ladysnake Mods'
-        url = 'https://maven.ladysnake.org/releases'
-        content {
-            includeGroup 'io.github.ladysnake'
-            includeGroupByRegex 'io\\.github\\.onyxstudios.*'
-        }
-    }
-    maven {
-        url "https://maven.parchmentmc.net/"
+        url "https://maven.parchmentmc.org/"
         content {
             includeGroup "org.parchmentmc.data"
         }
@@ -139,22 +134,6 @@ repositories {
             includeGroup "me.luligabi"
         }
     }
-    // For FTBTeams/FTBQuests
-    maven {
-        url "https://maven.saps.dev/minecraft"
-        content {
-            includeGroup "dev.latvian.mods"
-            includeGroup "dev.ftb.mods"
-        }
-    }
-    repositories {
-        maven {
-            url = "https://maven.draylar.dev/releases"
-            content {
-                includeGroup "dev.draylar"
-            }
-        }
-    }
     maven {
         url "https://maven.teamresourceful.com/repository/maven-public/"
         content {
@@ -165,6 +144,31 @@ repositories {
     }
     mavenLocal()
 
+}
+
+// Recover exact bundled dependencies whose original Maven repositories have
+// disappeared. They come from the official MI 1.8.6 distribution on Modrinth.
+configurations { upstreamMi }
+dependencies { upstreamMi("maven.modrinth:modern-industrialization:1.8.6") { transitive = false } }
+def upstreamMiJar = configurations.upstreamMi.singleFile
+def upstreamSha256 = java.security.MessageDigest.getInstance("SHA-256").digest(upstreamMiJar.bytes).encodeHex().toString()
+if (upstreamSha256 != "a82a4e2bd76f9625cf398e555f4c6b6aea696e7d40d2422ba1a7d3909476370b") {
+    throw new GradleException("Unexpected checksum for the upstream MI 1.8.6 JAR")
+}
+def bundledRepo = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository").asFile
+[
+    [artifact: "magna", version: "1.10.1+1.20.1", name: "magna-1.10.1+1.20.1.jar"],
+    [artifact: "PlayerAbilityLib", version: "1.8.0", name: "PlayerAbilityLib-1.8.0.jar"],
+].each { dep ->
+    def dir = new File(bundledRepo, "local/mi/bundled/${dep.artifact}/${dep.version}")
+    copy {
+        from zipTree(upstreamMiJar)
+        include "META-INF/jars/${dep.name}"
+        eachFile { it.path = it.name }
+        includeEmptyDirs = false
+        into dir
+    }
+    new File(dir, "${dep.artifact}-${dep.version}.pom").text = """<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>local.mi.bundled</groupId><artifactId>${dep.artifact}</artifactId><version>${dep.version}</version></project>"""
 }
 
 dependencies {
@@ -228,22 +232,21 @@ dependencies {
         exclude(group: "net.fabricmc.fabric-api")
     }
 
-    modImplementation("dev.latvian.mods:kubejs-fabric:${project.kubejs_version}") {
+    // Original build 2001.6.2-build.4 is no longer available. This is the
+    // closest published Fabric 1.20.1 build; KubeJS is not bundled into MI.
+    modImplementation("curse.maven:kubejs-238086:${project.kubejs_curse_file}") {
         exclude(group: "net.fabricmc.fabric-api")
     }
 
-    include modImplementation("dev.draylar:magna:${project.magna_version}") {
-        exclude(group: "io.github.prospector")
-        exclude(group: "me.shedaniel.cloth")
-        exclude(group: "net.fabricmc.fabric-api")
-    }
+    modImplementation "curse.maven:rhino-416294:${project.rhino_curse_file}"
+    include modImplementation("local.mi.bundled:magna:${project.magna_version}")
 
     include modApi("teamreborn:energy:${project.tr_energy_version}") {
         exclude(group: "net.fabricmc.fabric-api")
         exclude group: "net.fabricmc", module: "fabric-loader"
     }
 
-    include modImplementation("io.github.ladysnake:PlayerAbilityLib:${project.pal_version}") {
+    include modImplementation("local.mi.bundled:PlayerAbilityLib:${project.pal_version}") {
         exclude(group: "net.fabricmc.fabric-api")
     }
 
