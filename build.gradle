@@ -18,7 +18,7 @@ targetCompatibility = JavaVersion.VERSION_17
 
 repositories {
     maven {
-        url = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository")
+        url = providers.gradleProperty("magnaSourceRepo").isPresent() ? uri(providers.gradleProperty("magnaSourceRepo").get()) : layout.projectDirectory.dir(".gradle/upstream-dependencies/repository")
         content { includeGroup "local.mi.bundled" }
     }
     maven {
@@ -150,28 +150,25 @@ repositories {
 
 }
 
-// Recover Magna from the checksum-verified official MI 1.8.6 distribution;
-// The Draylar Maven repository could not be reached from the build environment.
-configurations { upstreamMi }
-dependencies { upstreamMi("maven.modrinth:modern-industrialization:1.8.6") { transitive = false } }
-def upstreamMiJar = configurations.upstreamMi.singleFile
-def upstreamSha256 = java.security.MessageDigest.getInstance("SHA-256").digest(upstreamMiJar.bytes).encodeHex().toString()
-if (upstreamSha256 != "a82a4e2bd76f9625cf398e555f4c6b6aea696e7d40d2422ba1a7d3909476370b") {
-    throw new GradleException("Unexpected checksum for the upstream MI 1.8.6 JAR")
-}
-def bundledRepo = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository").asFile
-[
-    [artifact: "magna", version: "1.10.1+1.20.1", name: "magna-1.10.1+1.20.1.jar"],
-].each { dep ->
-    def dir = new File(bundledRepo, "local/mi/bundled/${dep.artifact}/${dep.version}")
+// Prefer a locally source-built Magna when explicitly provided; otherwise use
+// the checksum-verified original bundled in the official MI distribution.
+if (!providers.gradleProperty("magnaSourceRepo").isPresent()) {
+    configurations { upstreamMi }
+    dependencies { upstreamMi("maven.modrinth:modern-industrialization:1.8.6") { transitive = false } }
+    def upstreamMiJar = configurations.upstreamMi.singleFile
+    def upstreamSha256 = java.security.MessageDigest.getInstance("SHA-256").digest(upstreamMiJar.bytes).encodeHex().toString()
+    if (upstreamSha256 != "a82a4e2bd76f9625cf398e555f4c6b6aea696e7d40d2422ba1a7d3909476370b") {
+        throw new GradleException("Unexpected checksum for the upstream MI 1.8.6 JAR")
+    }
+    def dir = layout.projectDirectory.dir(".gradle/upstream-dependencies/repository/local/mi/bundled/magna/1.10.1+1.20.1").asFile
     copy {
         from zipTree(upstreamMiJar)
-        include "META-INF/jars/${dep.name}"
+        include "META-INF/jars/magna-1.10.1+1.20.1.jar"
         eachFile { it.path = it.name }
         includeEmptyDirs = false
         into dir
     }
-    new File(dir, "${dep.artifact}-${dep.version}.pom").text = """<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>local.mi.bundled</groupId><artifactId>${dep.artifact}</artifactId><version>${dep.version}</version></project>"""
+    new File(dir, "magna-1.10.1+1.20.1.pom").text = """<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>local.mi.bundled</groupId><artifactId>magna</artifactId><version>1.10.1+1.20.1</version></project>"""
 }
 
 dependencies {

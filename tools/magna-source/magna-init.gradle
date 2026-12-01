@@ -1,0 +1,9 @@
+// Inject the locally built Omega Config before Magna resolves JitPack.
+gradle.beforeProject { project ->
+    project.repositories {
+        maven {
+            url = uri(System.getenv('OMEGA_LOCAL_MAVEN'))
+            content { includeGroup 'com.github.Draylar.omega-config' }
+        }
+    }
+}
